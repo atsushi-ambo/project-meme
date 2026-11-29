@@ -15,7 +15,7 @@
   {% if row.details %}<p class="preserve">{{ row.details|truncate(300, true, '...', 0) }}</p>{% if row.details|length > 300 %}<p>続きは元の記録で確認できます。</p>{% endif %}{% endif %}
   {% else %}
   {% if row.location %}<p>場所：{{ row.location }}</p>{% endif %}<p class="preserve">{{ row.description|truncate(300, true, '...', 0) }}</p>{% if row.description|length > 300 %}<p>続きは元の記録で確認できます。</p>{% endif %}
-  {% if item.sounds %}<p>記録した声の区間（添付内の秒数）：</p><ul>{% for sound in item.sounds %}<li><a href="/entries/observation/{{ row.id }}#sound-{{ sound.id }}">{{ sound.name }} · {{ sound.start_ms / 1000 }}〜{{ sound.end_ms / 1000 }}秒</a>{% if sound.status != 'ready' %}（原本は利用できません）{% endif %}</li>{% endfor %}</ul>{% if item.sound_total > item.sounds|length %}<p>ほか {{ item.sound_total - item.sounds|length }} 区間は元の記録で確認できます。</p>{% endif %}{% endif %}
+  {% if item.sounds %}<p>記録した声の区間（添付内の秒数）：</p><ul>{% for sound in item.sounds %}<li><a href="/entries/observation/{{ row.id }}#sound-{{ sound.id }}">{{ sound.name }} · {{ sound.start_ms / 1000 }}〜{{ sound.end_ms / 1000 }}秒</a>{% if sound.original_unavailable %}（原本は利用できません）{% endif %}</li>{% endfor %}</ul>{% if item.sound_total > item.sounds|length %}<p>ほか {{ item.sound_total - item.sounds|length }} 区間は元の記録で確認できます。</p>{% endif %}{% endif %}
   {% endif %}
 </article>
 {% else %}<p class="card empty">このページに記録はありません。未記録は、出来事がなかったことを意味しません。</p>{% endfor %}

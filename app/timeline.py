@@ -51,8 +51,9 @@ def day_timeline(db, day='', page=1):
     sounds = {id: [] for id in ids['observation']}
     totals = {}
     if sounds:
+        original_unavailable = (Media.status != 'ready') | (Media.keep.is_(False) & (Media.expires_at <= now()))
         numbered = select(Media.observation_id.label('oid'), Media.original_name.label('name'),
-            Media.status.label('status'), SoundAnalysis.id.label('id'),
+            original_unavailable.label('original_unavailable'), SoundAnalysis.id.label('id'),
             SoundAnalysis.start_ms.label('start_ms'), SoundAnalysis.end_ms.label('end_ms'),
             func.row_number().over(partition_by=Media.observation_id,
                 order_by=(Media.id, SoundAnalysis.start_ms, SoundAnalysis.id)).label('n'),
