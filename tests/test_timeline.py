@@ -38,6 +38,28 @@ def test_timeline_jst_order_and_filters(review_client):
     assert '原本は利用できません' in text
 
 
+def test_timeline_marks_expired_original_without_hiding_its_sound_link(review_client):
+    at = now()
+    when = datetime(2026, 10, 5, 15, tzinfo=timezone.utc)
+    with transaction() as db:
+        obs = record(db, when=when)
+        for name, expires_at, keep in [('期限切れ', at, False), ('期限内', at + timedelta(days=1), False),
+                                        ('保管中', at, True)]:
+            media = Media(observation_id=obs.id, storage_key=uuid.uuid4().hex, original_name=f'{name}.wav',
+                          mime_type='audio/wav', bytes=100, reserved_bytes=100, upload_key=str(uuid.uuid4()),
+                          status='ready', retention_started_at=at - timedelta(days=1), expires_at=expires_at,
+                          keep=keep)
+            db.add(media)
+            db.flush()
+            db.add(SoundAnalysis(media_id=media.id, start_ms=0, end_ms=500, rms=0, peak=0))
+
+    page = review_client.get('/timeline?day=2026-10-06')
+    assert page.status_code == 200
+    assert '期限切れ.wav · 0.0〜0.5秒</a>（原本は利用できません）' in page.text
+    assert '期限内.wav · 0.0〜0.5秒</a></li>' in page.text
+    assert '保管中.wav · 0.0〜0.5秒</a></li>' in page.text
+
+
 def test_timeline_pagination_and_empty_day(review_client):
     when = datetime(2026, 10, 5, 15, tzinfo=timezone.utc)
     with transaction() as db:
