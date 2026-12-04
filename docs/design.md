@@ -20,35 +20,11 @@ Python、HTTPとAPI、SQL、RDB設計、Dockerを学ぶことも目的とする�
 
 将来のiPhone直接利用に向け、スマートフォンでも読みやすい日本語UI、大きなボタン、温かく落ち着いた配色を使う。写真は差し替え可能なプレースホルダーとする。
 
-## 撮影条件とMacBookの保存場所
+## 撮影・保存・公開の前提
 
-利用者の想定はiPhone 17 Pro Max（将来の機種変更も想定）で4K・120fps、通常10秒、長くても30秒程度の動画。iCloudは使わずAirDropでMacBookへ渡す。機種名で受け入れを固定せず、実ファイルのコンテナ・コーデック・容量で判定する。将来の機種の仕様や互換性は未確認。
+初期検討ではiPhoneからAirDropで素材を取り込み、HEVC/H.264のMOV・MP4を対象とした。端末や撮影設定が同じでも再生互換性や容量は変わるため、検証結果は試した形式に限る。撮影・転送元の原本とアプリ管理の添付は別に扱う。アプリ管理コピーの保存と復元の手順は [利用者向けの説明](../README.md#バックアップと復元) に記載している。
 
-初期の検証対象は通常撮影のHEVC動画（MOV／MP4）。利用者はProResを使用しないと確認済み。初版はHEVC/H.264のMOV・MP4を許可し、ProRes・ProRes RAWを拒否する。4K・120fps・30秒だけでは容量は確定せず、HDRや撮影・転送形式によっても変わる。実際にAirDropしたファイルで容量・音声・向き・ブラウザ再生を確認する。撮影フレームレートとスロー再生時間は区別し、30秒を機械的な再生時間上限にはしない。
-
-初期値案は1ファイル1GB（1,000,000,000 bytes）、アプリ管理メディア合計30GB（30,000,000,000 bytes）。これは余裕を見た暫定案で、必要量の実測や利用者による数値の確定はまだ。環境変数で変更可能にし、実動画とMacBookの空き容量を確認して採用値を決める。容量制限は画質・長さでなく実バイト数で適用する。
-
-保存先はソースコードと分け、以下を初期構成案とする。
-
-```text
-~/personal/app/project-meme/       コード・設計（Git管理）
-~/Movies/project-meme/
-  inbox/                          AirDrop受領後に手動で置く取り込み元
-  media/                          アプリが保存した添付
-    staging/                      取り込み途中の一時ファイル
-~/Library/Application Support/project-meme/
-  backups/                        手動バックアップの暫定出力先
-```
-
-写真アプリのライブラリへ登録する必要はない。AirDropで受け取ったファイルをinboxへ置き、ブラウザのファイル選択から取り込む。アプリはmediaへコピーして管理し、inboxやiPhoneの原本を移動・削除しない。同じ動画のコピーが増えるため、inboxとバックアップは合計30GBのアプリ上限とは別にディスクを使う。写真・音声の期限はmediaの管理コピーだけに適用する。動画は期限なしで保存する。原本を整理する判断は利用者が行う。
-
-Dockerにはmediaをbind mountし、その配下のstagingを一時保存に使う。inboxやホーム全体、写真ライブラリはマウントしない。DBはDockerのnamed volumeで永続化し、DBファイルを直接編集しない。バックアップは専用の手動処理で出力先を接続する。同じMacBook内のコピーは誤削除への備えにはなるが本体故障の対策にはならず、外部バックアップ先と保持期間は別途決める。scripts/setup.pyが保存フォルダと.envを作成する。
-
-## GitHubと将来のOSS公開
-
-非公開の間もGitHubにはコード・設計・秘密を含まないサンプル設定だけを置き、実動画・写真・音声・DB・バックアップは置かない。開発や実行に実動画のGit管理は不要。個人データはリポジトリ外に保存し、.gitignoreも補助防御として使う。Dockerビルド時にも.dockerignoreで秘密と実データを除外する。
-
-テストやデモには合成データ・権利確認済みの小さな素材を使う。公開前には作業ツリーだけでなくGit履歴、添付、CIログ・成果物などに秘密や実データがないことを確認し、ライセンスを選定する。Git LFSや非公開設定は個人データのバックアップ方針の代わりにしない。OSS化は別の明示的な依頼で行い、現在の非公開設定を維持する。
+Gitで共有する資料はコード・設計・合成例。実記録・音声・写真・動画・DB・バックアップ・資格情報はアプリの利用環境に置く。公開範囲と外部送信は所有者が決める。
 
 ## 観察と仮説の流れ
 
@@ -95,84 +71,9 @@ HTTPルート、入力モデル、保存処理、添付処理、期限・CSV処�
 
 ## テーブル設計と理由
 
-初版は以下の11テーブルを基本とする。記録・添付・仮説を一つの大きなテーブルやJSONへ詰め込まず、件数や寿命、役割が異なるデータを分ける。初版は単一の飼い主のローカル環境であり、users・セッションテーブルはLAN認証の導入時に追加する。複数利用者を認証なしで受け入れない。
+現在の項目と制約は [モデル](../app/models.py) と [マイグレーション](../migrations/) を参照。観察と体調は入力規則と寿命が異なる。仮説と根拠は別の関係として持ち、別の観察で同じ仮説に異なる評価を付けられる。旧画面の補足は出典を残し、新しい経過は同じ観察へ追記する。タイムゾーン名は記録時刻とは別に残し、撮影・出来事・登録の時刻を区別する。
 
-| テーブル | 主な項目 | 分ける理由 |
-|---|---|---|
-| cats | id, name, birthday?, notes | 名前やプロフィールを記録ごとに重複させない |
-| observations | id, cat_id, occurred_at, timezone, location?, description, revision, is_sample, submission_key, submission_hash, deletion_requested_at? | 一つの観察メモと日時・状況。版番号で編集競合を防ぎ、サンプルを実記録から分ける |
-| observation_appends | operation_key, observation_id, request_hash, created_at | 追記の再送を判別する管理行。本文の重複保存や二重追記を防ぐ |
-| situation_tags | id, name（重複不可） | タグ名を統一し、表記ゆれを防ぐ |
-| observation_tags | observation_id, tag_id | 一つの観察に複数タグ、一つのタグに複数観察を関連づける |
-| observation_comments | id, observation_id, body | 旧画面の補足を読み取り用に保持する。新しい追記は観察のメモへまとめる |
-| interactions | id, observation_id, acted_at?, owner_action, cue_item_id?, cat_response?, responded_at? | 旧画面の働きかけ・反応・合図の関連を保持する。普段の入力は観察のメモへまとめる |
-| dictionary_items | id, cat_id, kind, title, hypothesis?, cue?, notes | 継続して検討する仮説・合図を、個々の出来事から分ける |
-| dictionary_evidence | dictionary_item_id, observation_id, assessment, rationale? | 仮説と観察の多対多。支持・不一致・未判断は観察ごとに異なる |
-| health_entries | id, cat_id, occurred_at, timezone, event_type, count?, weight_value?, weight_unit?, meal_interval_minutes?, appetite?, energy?, details?, is_sample, submission_key, submission_hash, deletion_requested_at? | 体重や回数を型付きで扱い、観察とは異なる入力規則と出力を持つ |
-| media | id, observation_id?, health_entry_id?, storage_key, original_name, mime_type?, bytes?, reserved_bytes, upload_key, captured_at?, captured_at_source, technical_info?, status, retention_started_at?, expires_at?, keep, deleted_at?, deletion_reason?, retry_count, next_retry_at?, last_error_code? | 複数添付と、本文とは独立した容量・期限・削除を管理する |
-
-`?`は任意項目。通常の実体テーブルはBIGINTの主キーとcreated_at・updated_atを持つ。関連表は組み合わせを主キーにし、評価の変更を追えるようdictionary_evidenceにもcreated_at・updated_atを持たせる。初版は完全な編集履歴を保存せず、重要な新しい解釈は元の仮説を上書きせず別項目として登録する。追記管理表はUUIDのoperation_keyを主キーとし、created_atを持つ。本文や編集履歴を複製する表ではない。IDや送信キーは認可の代用にしない。
-
-### 関連
-
-```mermaid
-erDiagram
-    cats ||--o{ observations : has
-    cats ||--o{ health_entries : has
-    cats ||--o{ dictionary_items : has
-    observations ||--o{ observation_comments : has
-    observations ||--o{ observation_appends : deduplicates
-    observations ||--o{ interactions : has
-    dictionary_items o|--o{ interactions : cue_used
-    observations ||--o{ observation_tags : has
-    situation_tags ||--o{ observation_tags : classifies
-    observations ||--o{ dictionary_evidence : supports
-    dictionary_items ||--o{ dictionary_evidence : gathers
-    observations o|--o{ media : attaches
-    health_entries o|--o{ media : attaches
-```
-
-mediaの親は観察・体調のどちらか一つ。Mermaidではこの排他条件を表せないため、DBのCHECK制約で「二つの外部キーのうち一方だけが非NULL」を保証する。
-
-例：観察#1「食事前に鳴いた」に、タグ「食事前」と動画を関連づけ、「ごはんを出したら食べ始めた」を同じメモへ書き足す。辞書#1「ごはん要求かも」と観察#1の関連に「支持」を保存する。別の観察で同じ仮説が合わなければ、その関連には「不一致」を保存する。辞書全体を確定済みにはしない。
-
-### 型と制約
-
-- 外部キーで存在しない記録への関連を拒否する。必須項目はNOT NULLとし、空文字や文字数なども入力規則で検証する。
-- observation_tagsとdictionary_evidenceは複合主キーで重複を防ぐ。タグは固定候補から始め、自由なタグ管理画面は初版必須にしない。
-- dictionary_items.kindはhypothesisまたはcue。hypothesis型ではhypothesisを必須、cueをNULLとし、cue型ではcueを必須、hypothesisをNULLとする。dictionary_evidenceは仮説に対する根拠だけを扱い、assessmentはsupports、contradicts、unknown。合図の使用実績はinteractions.cue_item_idで関連づける。これにより「遊ぼう」という合図を使った場面を一覧にできる。全体の評価や記録件数は関連から集計する。
-- 関連する辞書と観察が同じcatに属することは保存処理で確認する。合図の関連でも同じcatでkind=cueであること、根拠の関連ではkind=hypothesisであることを確認する。関連作成と辞書更新は辞書行をロックしたトランザクションで行い、関連がある辞書のkind・cat_id変更を禁止する。行をまたぐ条件を通常のCHECKで保証できるとは扱わない。将来複数catを扱う際は複合外部キーなどでも保証する。
-- 体調記録は一つの出来事を表し、日単位の集計表とはしない。回数は嘔吐イベントの回数として整数で1以上とし、非嘔吐ではNULL。体重はNUMERICで正の有限値、単位はkgまたはg。体重の値と単位は両方入力または両方NULL。体重イベントは値を必須とし、非体重では値・単位をNULLとする。食事との間隔は嘔吐でのみ使う0以上の整数（分）。未観測の回数はNULLで保存し、ゼロと区別する。
-- appetite・energyの未入力はNULL。cat_responseが未入力なら「未入力」と表示する。acted_at・responded_atは不明ならNULLにでき、両方分かる場合だけresponded_atがacted_at以降であることを確認する。観察より前の働きかけもあり得るため、観察日時との一律の前後制約は設けない。
-- 日時はTIMESTAMPTZ（元のタイムゾーン名は保持しないためtimezone列へAsia/Tokyoを保存）、体重は浮動小数点ではなくNUMERIC、容量はBIGINT。撮影・出来事・登録日時を区別し、撮影日時が不明ならNULL。撮影日時の出典はmetadata・user・unknownを記録する。端末の更新日時を撮影日時と断定しない。
-- submission_keyは観察・体調の新規送信ごとにサーバーが発行しUNIQUE制約を設ける。フォーム表示時に発行したキーを再送時も使い、同じキーの保存済み結果を返す。同じキーで異なる入力が届いた場合は競合として拒否する。添付にもupload_keyのUNIQUE制約を設ける。認証・CSRFの代用にはしない。
-
-### 検索と削除
-
-cat_idとoccurred_atの複合インデックスを観察・体調へ設ける。関連の逆引き用にtag_id、dictionary_evidence.observation_id、添付の親IDを索引化する。期限処理はstatusとexpires_atを検索できるようにする。大量データ向けの検索基盤は追加せず、一覧はページ分割する。
-
-親の削除に連動してコメント・働きかけ・関連表を削除する。観察を削除しても辞書項目は残し、根拠の関連だけを削除する。catの削除は初版の通常操作に含めず、関連がある間はRESTRICTとする。
-
-添付の期限切れ・個別削除ではmediaの管理行を残し、本文に理由を表示する。親の削除ではdeletion_requested_atをDBに残し、通常の一覧から外して削除処理中と表示する。親行をロックして以後の編集・添付を拒否し、関連添付をdelete_pendingにする。ジョブが物理削除を完了した後、同じDBトランザクションでmediaの管理行を削除してから親行を削除する。途中で停止したらdeletion_requested_atから処理を再開する。mediaの親外部キーはRESTRICTにし、DBのCASCADEだけでファイルが孤立しないようにする。失敗時は親を削除完了と表示せず、アプリ経由の添付配信を止めて再試行する。辞書項目の削除は根拠の関連をCASCADEで削除し、interactions.cue_item_idはSET NULLとする。owner_actionの本文は残す。全削除中は書き込みを停止し、添付の物理削除を確認した後にDBの管理行も削除する。バックアップからの削除は別の保持方針に従う。
-
-### 添付とDBの整合性
-
-ファイルとDBは同じトランザクションで更新できない。media.statusはpending・ready・failed・delete_pending・deletedを基本にする。初版は記録本文の保存後に添付を一件ずつ送る二段階方式とする。添付失敗時は本文を残し、「本文保存済み・添付失敗」と表示して添付だけ再試行できる。
-
-1. 親が削除中でないことを確認し、アップロード開始要求でmedia行と容量予約を作る。単一飼い主のcats行をロックし、上限検証とreserved_bytesの予約を短いトランザクションで行う。申告サイズを上限として検証し、超過は拒否する。予約前にはファイル本文を受信しない。
-2. 予約IDに対して一ファイルを送信する。ファイル本文の受信前に予約の有効性を確認してpending行の排他ロックを取得し、受信から保存完了まで保持する。初版の小規模構成では接続を保持する方式とし、受信時間上限で長時間占有を防ぐ。重複送信は待たせず拒否する。ファイル本体はPUTのraw streamで受信し、ASGI受信処理でバイト数と時間を制限する。Content-Lengthだけを信用しない。通常フォームはmultipartライブラリで解析し、ファイル混入と項目数を制限する。
-3. 一時保存の容量も見込み、作業用領域に制限と空き容量の余裕を設ける。ファイルを上限付きで読み、内容を検証してmedia.bytesへ実サイズを記録する。
-4. 一時ファイルから同一ファイルシステム内の生成した保存キーへ移し、最後にreadyへ更新する。ready・親が有効・期限内（またはkeep）の条件をすべて満たす添付だけを配信する。
-
-readyになった時点から保存期間を計算する。pendingではbytes・mime_type・期限は未確定にできるが、readyでは有効な実サイズ、検証済み形式、保存開始と期限を必須とする。storage_keyとupload_keyは一意。期限はexpires_at = retention_started_at + 60日で保存し、初版の保存期間設定変更は新規添付だけに適用する。
-
-実在ファイル（削除待ち・片づけ待ちを含む）と未使用の予約を二重計上せずに容量計算する。失敗時は一時・保存先の双方を片づけてから予約を解放する。起動時にpendingと孤立ファイルを照合し、稼働中の処理が保持するロックを取得できない場合は触らない。長時間残った予約だけを期限切れとして回復・片づけする。
-
-ジョブは初版では一つの実行主体とし、HTTPの通常処理と独立した再実行可能なPython関数で実装する。起動時と稼働中に実行し、親削除・期限削除・残留予約を回復する。HTTP応答後の一回限りのBackgroundTasksを期限スケジューラーには使わない。初版のWebプロセスは一つとし、複数プロセス化する段階でジョブを分離する。
-
-期限削除と「残す」はmedia行の同じロックで直列化する。削除を開始した添付への「残す」は拒否し、復元できるように表示しない。ファイルが既に存在しない削除は成功として扱い、DB更新前に停止しても安全に再実行できるようにする。失敗はnext_retry_atで間隔を空けて再試行し、管理画面に表示する。削除完了時にdeleted_atを記録する。
-
-プロフィール写真は初版ではプレースホルダーとし、添付の共有・派生ファイルは変換機能の追加時に設計する。
+添付は観察か体調のどちらか一方に属する。親を消すときにDBだけで関連を落とすと物理ファイルが残り得るため、添付の片付けが終わってから親を削除する。ファイル操作とDBの更新は別々に失敗し得る。本文は先に確定し、添付の予約・取り込み・検証・再試行は別の処理とする。期限処理と「残す」の競合は同じ行で管理する。詳細は [添付の処理](learning.md#添付は二段階で保存する) と [実装](../app/media.py) を参照。
 
 ## ベクトル検索とAI
 
@@ -452,4 +353,4 @@ update.pyはテスト・Python依存監査・候補アプリのOS監査・更新
 - `scripts/ai_review.py`は、渡すファイルだけを`ai-input`へ複製し、CLIをそのフォルダで動かす。
   - Claudeは`-p --tools Read,Glob --allowedTools Read(./**) Glob(./**) --permission-mode dontAsk --strict-mcp-config`で動かし、対応する版では`--restricted --no-session-persistence`も付ける。
   - Codexは`exec --sandbox read-only --skip-git-repo-check -C ai-input -i 画像…`で動かす。
-  - 失敗・中止のときは何も保存しない。`ai-input`は必ず消す。AGENTS.mdの「AIへの自動送信を追加しない」は、飼い主の了承を得て、このCLIだけを例外とした。
+  - 失敗・中止のときは何も保存しない。`ai-input`は必ず消す。この段階の手動CLIは、対象と送信先を所有者が確認して実行する運用だった。
